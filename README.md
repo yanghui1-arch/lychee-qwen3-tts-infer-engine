@@ -62,3 +62,32 @@ The open-rate row measures elapsed time from first offered request to last compl
 The extended JSON contains actual results for multiple optimization variants and an explicitly **rejected experimental selective INT8 comparison**. That comparison did not materially increase end-to-end throughput: 300 identical offered requests yielded BF16 1203.28 RPM versus INT8 1204.42 RPM, P95 onset 2357ms versus 2390ms. INT8 is not used by any shipped profile. The public aggregate has no reference recordings, model weights, personal data, or per-request text.
 
 For allocator stability, Code2Wav's default pool was measured growing to 2694MiB with unbounded dynamic groups; capping to B4/B2 and favoring graph buckets reduced the default pool to 1072MiB at the split-out 100-decode snapshot (static graph pool 1198MiB, suffix graph pools 108MiB each). A 96-request C24 mixed test containing 24 long 50-Han samples completed 96/96 while keeping full context settings, with no OOM.
+
+### Optional single-GPU NVIDIA MPS (Linux)
+
+The sustained profile uses separate talker/predictor and Code2Wav GPU workers. An
+optional private CUDA MPS daemon allows both processes to submit concurrently,
+without changing global GPU compute mode, clocks, power or model dtype. Start
+with `bash scripts/serve_mps.sh /path/to/Qwen3-TTS-12Hz-1.7B-Base`. The private
+daemon is stopped on wrapper exit; MPS availability is deployment-specific. On
+our RTX 3080 Ti the daemon reported both exact stage worker PIDs as clients.
+This verifies participation, not direct kernel-level overlap instrumentation.
+
+| Closed batch (100 requests) | BF16 RPM without MPS | BF16 RPM with MPS | MPS audible P50/P95/P99 (ms) |
+|---|---:|---:|---:|
+| C4 | 383.36 | 420.15 | 211/241/263 |
+| C16 | 862.74 | 949.19 | 384/478/507 |
+| C24 | 997.01 | 1107.22 | 508/628/663 |
+| C32 | 1063.03 | 1238.50 | 621/796/981 |
+| C40 | 1098.54 | 1326.77 | 691/880/950 |
+
+A real scheduled-open loop offering 1500 RPM (300 requests) delivered 1344.40
+RPM, 300/300 successful, 37.15 audio-sec/s, audible P50/P95/P99=783/1048/1323 ms.
+This has NOT satisfied a simultaneous 1500-RPM/700-ms target. The corresponding
+unmodified-MPS-off BF16 profile delivered 1203.28 RPM, P95 2357 ms. NVML 1-Hz
+samples over the measured MPS suite showed 9891 MiB peak, 2020 MiB minimum free,
+81 C peak, 100% peak utilization. A 96-request mixed test (25% 50-Han sentences)
+completed 96/96, fresh voices C24 completed 32/32 (975.08 RPM, onset P95 655ms).
+Speaker-encoder proxy checked 16/16 target voices for both cached and fresh
+samples, median cosine .976; it is not a full human listening or ASR study.
+See `benchmarks/rtx-3080ti-mps.json` for all aggregate results.
