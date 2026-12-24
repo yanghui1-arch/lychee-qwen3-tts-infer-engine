@@ -42,3 +42,23 @@ RTX 3080 Ti, CUDA 13.0, vLLM/Omni 0.24.0. Same 100 short synthetic Mandarin text
 
 ## Scope
 Patches are based on exact upstream vLLM-Omni 0.24.0. Memory budgets are experimental for one 12GB device. Validate sustained load, actual speech quality, thermal limits and long text before a real deployment. No model/checkpoint or reference recordings are bundled. No production SLA is implied. Upstream license in NOTICE and LICENSES/.
+
+## Extended BF16 sustained profile
+
+Use scripts/serve.sh sustained MODEL_PATH. This adds exact causal cache writes and fused Q/K normalization + RoPE, BF16 RMSNorm, residual+norm and SiLU gating, categorical sampling fusion, bounded Code2Wav grouping (up to four short, two long), and a precomputed residual rotary table. The model's original BF16 weights are retained. New kernel microtests were bit-exact on the tested inputs; speech fidelity requires application-specific acceptance. This profile restores 1024 token context/1000 output-token budget and has up to 40 active Stage0/Stage1 sequences. The short profiles above remain unchanged.
+
+| Active clients | Samples | RPM | First non-silent P50/P95/P99 (ms) |
+|---|---:|---:|---:|
+| 4 | 100/100 | 383.36 | 230/269/278 |
+| 16 | 100/100 | 862.74 | 452/540/554 |
+| 24 | 100/100 | 997.01 | 591/769/929 |
+| 28 | 100/100 | 1026.04 | 671/885/1058 |
+| 32 | 100/100 | 1063.03 | 732/962/979 |
+| 40 | 100/100 | 1098.54 | 834/1096/1221 |
+| 1500 RPM evenly offered, 300 requests | 300/300 | 1203.28 completed RPM | 1447/2357/2646 |
+
+The open-rate row measures elapsed time from first offered request to last completed request; target arrival rate does not equal achieved throughput. The simultaneous 1500 RPM / 700ms P95 target has not been reached. The measured sustained run reached 33.14 generated audio seconds per wall-clock second and sampled GPU memory peaked at 10643 MiB, with 1268 MiB minimum reported free, without a compute-mode change or overclock.
+
+The extended JSON contains actual results for multiple optimization variants and an explicitly **rejected experimental selective INT8 comparison**. That comparison did not materially increase end-to-end throughput: 300 identical offered requests yielded BF16 1203.28 RPM versus INT8 1204.42 RPM, P95 onset 2357ms versus 2390ms. INT8 is not used by any shipped profile. The public aggregate has no reference recordings, model weights, personal data, or per-request text.
+
+For allocator stability, Code2Wav's default pool was measured growing to 2694MiB with unbounded dynamic groups; capping to B4/B2 and favoring graph buckets reduced the default pool to 1072MiB at the split-out 100-decode snapshot (static graph pool 1198MiB, suffix graph pools 108MiB each). A 96-request C24 mixed test containing 24 long 50-Han samples completed 96/96 while keeping full context settings, with no OOM.
