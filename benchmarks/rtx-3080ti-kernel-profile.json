@@ -1,0 +1,429 @@
+{
+  "model": "Qwen3-TTS-12Hz-1.7B-Base",
+  "gpu": "RTX3080Ti 12GB",
+  "dtype": "BF16 predictor / FP32 codec",
+  "isolated_real_predictor_cuda_graph": {
+    "B8_p50_ms": 6.935,
+    "B24_p50_ms": 9.264,
+    "B24_p95_ms": 9.31,
+    "B32_p50_ms": 9.579,
+    "B32_p95_ms": 9.713
+  },
+  "B24_nsys_kernel_trace_10_graphs": {
+    "total_ms_per_graph": 9.3430208,
+    "kernels_per_graph": 1076.0,
+    "groups": {
+      "BF16 GEMM + cuBLAS reduction": {
+        "time_percent": 73.90088760157742,
+        "ms_per_graph": 6.9045753,
+        "kernels_per_graph": 420.0
+      },
+      "Attention": {
+        "time_percent": 10.67929014992667,
+        "ms_per_graph": 0.9977683,
+        "kernels_per_graph": 75.0
+      },
+      "other": {
+        "time_percent": 5.45102607499279,
+        "ms_per_graph": 0.5092905,
+        "kernels_per_graph": 235.0
+      },
+      "RMS/Residual": {
+        "time_percent": 3.769349416411446,
+        "ms_per_graph": 0.3521711,
+        "kernels_per_graph": 165.0
+      },
+      "sampling/RNG": {
+        "time_percent": 2.7688518043329196,
+        "ms_per_graph": 0.2586944,
+        "kernels_per_graph": 31.0
+      },
+      "QKV norm + rope + cache": {
+        "time_percent": 2.025606108037349,
+        "ms_per_graph": 0.1892528,
+        "kernels_per_graph": 75.0
+      },
+      "SiLU gate": {
+        "time_percent": 1.4049888447213987,
+        "ms_per_graph": 0.1312684,
+        "kernels_per_graph": 75.0
+      }
+    }
+  },
+  "isolated_BF16_blas_backend_p50_ms": {
+    "cublas": {
+      "8": 7.17,
+      "24": 9.247,
+      "32": 9.474
+    },
+    "cublaslt": {
+      "8": 7.794,
+      "24": 8.023,
+      "32": 8.343
+    }
+  },
+  "rejected_blaslt_large_only_e2e": {
+    "results": [
+      {
+        "case": "mpsblaslt-c16",
+        "mode": "cached",
+        "n": 100,
+        "c": 16,
+        "length": 0,
+        "seed": null,
+        "rpm_arrival": 0,
+        "ok": 100,
+        "err": 0,
+        "wall": 6.32,
+        "rpm": 950.07,
+        "audio_s_per_s": 26.22,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 363.1,
+          "95": 420.9,
+          "99": 439.2
+        },
+        "audible_ms": {
+          "50": 396.8,
+          "95": 506.2,
+          "99": 515.9
+        },
+        "total_ms": {
+          "50": 902.8,
+          "95": 1270.3,
+          "99": 1483.4
+        },
+        "gap_ms": {
+          "50": 229.6,
+          "95": 593.7,
+          "99": 643.2
+        }
+      },
+      {
+        "case": "mpsblaslt-c24",
+        "mode": "cached",
+        "n": 100,
+        "c": 24,
+        "length": 0,
+        "seed": null,
+        "rpm_arrival": 0,
+        "ok": 100,
+        "err": 0,
+        "wall": 5.28,
+        "rpm": 1136.24,
+        "audio_s_per_s": 31.45,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 451.9,
+          "95": 536.4,
+          "99": 542.0
+        },
+        "audible_ms": {
+          "50": 522.1,
+          "95": 622.2,
+          "99": 724.5
+        },
+        "total_ms": {
+          "50": 1097.7,
+          "95": 1619.5,
+          "99": 1692.5
+        },
+        "gap_ms": {
+          "50": 239.9,
+          "95": 652.9,
+          "99": 737.9
+        }
+      },
+      {
+        "case": "mpsblaslt-c32",
+        "mode": "cached",
+        "n": 100,
+        "c": 32,
+        "length": 0,
+        "seed": null,
+        "rpm_arrival": 0,
+        "ok": 100,
+        "err": 0,
+        "wall": 4.76,
+        "rpm": 1259.63,
+        "audio_s_per_s": 34.6,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 557.8,
+          "95": 634.1,
+          "99": 660.6
+        },
+        "audible_ms": {
+          "50": 629.0,
+          "95": 780.2,
+          "99": 952.7
+        },
+        "total_ms": {
+          "50": 1329.4,
+          "95": 1826.7,
+          "99": 1939.6
+        },
+        "gap_ms": {
+          "50": 206.7,
+          "95": 636.1,
+          "99": 737.9
+        }
+      },
+      {
+        "case": "mpsblaslt-c4",
+        "mode": "cached",
+        "n": 100,
+        "c": 4,
+        "length": 0,
+        "seed": null,
+        "rpm_arrival": 0,
+        "ok": 100,
+        "err": 0,
+        "wall": 14.6,
+        "rpm": 410.97,
+        "audio_s_per_s": 11.38,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 201.3,
+          "95": 228.9,
+          "99": 233.1
+        },
+        "audible_ms": {
+          "50": 215.8,
+          "95": 244.5,
+          "99": 261.5
+        },
+        "total_ms": {
+          "50": 603.5,
+          "95": 805.5,
+          "99": 850.2
+        },
+        "gap_ms": {
+          "50": 204.4,
+          "95": 382.0,
+          "99": 393.7
+        }
+      },
+      {
+        "case": "mpsblaslt-c40",
+        "mode": "cached",
+        "n": 100,
+        "c": 40,
+        "length": 0,
+        "seed": null,
+        "rpm_arrival": 0,
+        "ok": 100,
+        "err": 0,
+        "wall": 4.67,
+        "rpm": 1284.56,
+        "audio_s_per_s": 35.42,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 630.2,
+          "95": 700.1,
+          "99": 733.6
+        },
+        "audible_ms": {
+          "50": 704.6,
+          "95": 889.0,
+          "99": 925.7
+        },
+        "total_ms": {
+          "50": 1613.0,
+          "95": 2036.7,
+          "99": 2119.6
+        },
+        "gap_ms": {
+          "50": 256.1,
+          "95": 700.9,
+          "99": 842.7
+        }
+      },
+      {
+        "case": "mpsblaslt-mixed-c24",
+        "mode": "cached",
+        "n": 96,
+        "c": 24,
+        "length": -1,
+        "seed": null,
+        "rpm_arrival": 0,
+        "ok": 96,
+        "err": 0,
+        "wall": 9.53,
+        "rpm": 604.52,
+        "audio_s_per_s": 35.13,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 458.4,
+          "95": 634.8,
+          "99": 729.5
+        },
+        "audible_ms": {
+          "50": 526.4,
+          "95": 851.8,
+          "99": 938.6
+        },
+        "total_ms": {
+          "50": 1244.6,
+          "95": 4805.5,
+          "99": 5437.2
+        },
+        "gap_ms": {
+          "50": 303.7,
+          "95": 797.2,
+          "99": 885.9
+        }
+      },
+      {
+        "case": "mpsblaslt-new-c24",
+        "mode": "fresh",
+        "n": 32,
+        "c": 24,
+        "length": 0,
+        "seed": 1234,
+        "rpm_arrival": 0,
+        "ok": 32,
+        "err": 0,
+        "wall": 2.05,
+        "rpm": 936.32,
+        "audio_s_per_s": 26.14,
+        "up_ms": {
+          "50": 28.7,
+          "95": 73.1,
+          "99": 73.5
+        },
+        "first_ms": {
+          "50": 449.4,
+          "95": 642.8,
+          "99": 645.9
+        },
+        "audible_ms": {
+          "50": 536.6,
+          "95": 789.4,
+          "99": 793.3
+        },
+        "total_ms": {
+          "50": 1087.2,
+          "95": 1636.7,
+          "99": 1656.5
+        },
+        "gap_ms": {
+          "50": 154.8,
+          "95": 583.5,
+          "99": 586.0
+        }
+      },
+      {
+        "case": "mpsblaslt-open1500",
+        "mode": "cached",
+        "n": 300,
+        "c": 80,
+        "length": 0,
+        "seed": null,
+        "rpm_arrival": 1500.0,
+        "ok": 300,
+        "err": 0,
+        "wall": 13.44,
+        "rpm": 1339.59,
+        "audio_s_per_s": 36.78,
+        "up_ms": {
+          "50": 0.0,
+          "95": 0.0,
+          "99": 0.0
+        },
+        "first_ms": {
+          "50": 700.4,
+          "95": 839.0,
+          "99": 870.3
+        },
+        "audible_ms": {
+          "50": 777.0,
+          "95": 1073.7,
+          "99": 1126.8
+        },
+        "total_ms": {
+          "50": 1738.8,
+          "95": 2243.7,
+          "99": 2449.9
+        },
+        "gap_ms": {
+          "50": 268.0,
+          "95": 800.0,
+          "99": 885.1
+        }
+      }
+    ],
+    "nvml_peak_MiB": 10610.0,
+    "nvml_min_free_MiB": 1302.0,
+    "temp_peak_C": 80.0,
+    "fresh_voice_encoder_proxy": {
+      "top1": 16,
+      "median_cosine": 0.976,
+      "max_clip_fraction": 0
+    }
+  },
+  "rejected_dynamic_stateful_codec": {
+    "rows": [
+      {
+        "stream": 0,
+        "samples": 71040,
+        "max_abs": 0.0008748769760131836,
+        "snr_db": 71.8488794388614,
+        "non_silent_index_ref": 10261,
+        "non_silent_index_state": 10261,
+        "seam_max_abs": 0.00016349554061889648,
+        "allocated_cache_bytes": [
+          540928,
+          2429568
+        ],
+        "actual_state_input_frames": 37,
+        "switched_to_suffix": false
+      },
+      {
+        "stream": 1,
+        "samples": 71040,
+        "max_abs": 0.0013489574193954468,
+        "snr_db": 67.57946993594669,
+        "non_silent_index_ref": 4158,
+        "non_silent_index_state": 4158,
+        "seam_max_abs": 0.00028127431869506836,
+        "allocated_cache_bytes": [
+          540928,
+          2429568
+        ],
+        "actual_state_input_frames": 37,
+        "switched_to_suffix": false
+      }
+    ],
+    "total_host_ms_in_fixture": {
+      "full": 244.236593,
+      "suffix": 219.28091,
+      "state": 235.544917
+    }
+  },
+  "warning": "isolated diagnostics are not service throughput; custom GEMM not integrated or end-to-end qualified"
+}

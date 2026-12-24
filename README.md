@@ -130,3 +130,46 @@ speculative decoding speed or an end-to-end quality result. No hidden states,
 references, recordings, or model parameters are included in this repository.
 See `benchmarks/rtx-3080ti-residual-speculation-overlap.json` for aggregate
 per-depth/per-codebook results.
+
+### Real-weight kernel profiling and fixed BF16 GEMM research
+
+A separate CUDA graph diagnostic used genuine authorized talker inputs and
+actual predictor weights (no model or fixture data distributed). Nsight Systems
+recorded 1076 GPU kernels and 9.343ms total kernel time per B24 residual graph:
+73.9% BF16 GEMM/cuBLAS reductions, 10.68% attention, 3.77% RMS/residual, 2.77%
+sampling/RNG, 2.03% QKV norm/RoPE/cache and 1.4% SiLU. B24 CUDA-event isolated
+P50 was 9.264ms, B32 9.579ms. Isolated cuBLASLt graph capture improved large
+batches, but a full BF16 service A/B with the supported MPS profile did not:
+300/300 at 1500 offered RPM yielded 1339.59 actual RPM, P95 1074ms versus the
+existing 1344.40/P95 1048ms. It was rejected. The independent dynamic stateful
+codec also did not beat the already-optimized suffix decoder.
+
+One promising **non-integrated** direction is a shape-specialized BF16
+pre-transposed weight GEMM, checked on real layer-0 weights and real predictor
+activations without any quantization:
+
+| Shape (B,K,N) | Best cuBLAS/Lt us | Triton us | Reduction | Bitwise equal |
+|---|---:|---:|---:|---:|
+| QKV 24,1024,4096 | 15.72 | 12.81 | 18.5% | 99.9674% |
+| QKV 32,1024,4096 | 15.78 | 12.90 | 18.2% | 99.9634% |
+| GateUp 24,1024,6144 | 28.88 | 17.63 | 39.0% | 99.9790% |
+| GateUp 32,1024,6144 | 29.06 | 17.86 | 38.6% | 99.9776% |
+| Down 24,3072,1024 | 13.66 | 17.71 | regression | 99.8332% |
+| Down 32,3072,1024 | 14.62 | 17.91 | regression | 99.8413% |
+
+Prepacked QKV/GateUp are potential candidates; Down is not. The isolated
+measurements do not establish service RPM or audio-quality equivalence. Full
+five-layer graph, real audio, memory, and end-to-end scheduled-load validation
+are required before integration. Source: `experiments/bf16_fixed_gemm.py` and
+`experiments/bf16_fixed_gemm_micro.py`. To rerun with your own authorized genuine
+predictor input fixture `h,e` BF16 tensors of shape `[32,1,2048]`, build the
+`sustained` engine first, then invoke:
+
+```
+PYTHONPATH=.runtime/sustained .venv/bin/python experiments/bf16_fixed_gemm_micro.py \
+  --model /absolute/path/to/Qwen3-TTS-12Hz-1.7B-Base --fixture /path/to/your-fixture.pt
+```
+
+Do not treat random input activations as a voice-quality evaluation. The model,
+fixture and speaker recordings are not included. No experimental kernel is
+selected by any shipped profile. See both new JSON benchmarks for full results.
