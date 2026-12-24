@@ -1,0 +1,14 @@
+.venv/
+.runtime/
+__pycache__/
+*.pyc
+*.wav
+*.flac
+*.pcm
+*.safetensors
+*.pt
+*.bin
+*.log
+.env*
+references/
+qa-audio/

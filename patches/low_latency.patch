@@ -1,0 +1,254 @@
+--- /dev/null
++++ b/vllm_omni/model_executor/models/common/lychee_kv_predictor.py
+@@ -0,0 +1,87 @@
++"""A fixed-model 16-codebook batched residual predictor: exact causal KV reuse."""
++import torch
++from torch.nn import functional as F
++
++def rotate(x):
++ h=x.shape[-1]//2
++ return torch.cat((-x[...,h:],x[...,:h]),dim=-1)
++
++def step(model,x,pos,caches):
++ cs,sn=model.rotary_emb(x,pos);cs,sn=cs[:,None],sn[:,None]
++ B,L,_=x.shape
++ for i,layer in enumerate(model.layers):
++  a=layer.self_attn
++  res=x; h=layer.input_layernorm(x)
++  if hasattr(a,"_lychee_qkv"):
++   q,k,v=F.linear(h,a._lychee_qkv,a._lychee_qkv_b).split((a.num_heads*a.head_dim,a.num_kv_heads*a.head_dim,a.num_kv_heads*a.head_dim),dim=-1)
++  else:q,k,v=a.q_proj(h),a.k_proj(h),a.v_proj(h)
++  q=a.q_norm(q.view(B,L,a.num_heads,a.head_dim)).transpose(1,2)
++  k=a.k_norm(k.view(B,L,a.num_kv_heads,a.head_dim)).transpose(1,2)
++  v=v.view(B,L,a.num_kv_heads,a.head_dim).transpose(1,2)
++  q=q*cs+rotate(q)*sn;k=k*cs+rotate(k)*sn
++  if caches[i] is not None:
++   oldk,oldv=caches[i];k=torch.cat((oldk,k),dim=2);v=torch.cat((oldv,v),dim=2)
++  caches[i]=(k,v)
++  h=F.scaled_dot_product_attention(q,k,v,is_causal=(L>1),enable_gqa=a.is_gqa,scale=a.scaling)
++  x=res+a.o_proj(h.transpose(1,2).reshape(B,L,-1))
++  h=layer.post_attention_layernorm(x)
++  if hasattr(layer.mlp,"_lychee_gateup"):
++   g,u=F.linear(h,layer.mlp._lychee_gateup).chunk(2,dim=-1)
++   x=x+layer.mlp.down_proj(F.silu(g)*u)
++  else:x=x+layer.mlp(h)
++ return model.norm(x)
++
++class FixedKV:
++ def __init__(self,p):
++  self.p=p;self.graphs={};self.pool=torch.cuda.graph_pool_handle();self.count=0;self.pending=None
++  for l in p.model.layers:
++   a=l.self_attn;m=l.mlp
++   a._lychee_qkv=torch.cat([a.q_proj.weight,a.k_proj.weight,a.v_proj.weight],dim=0)
++   a._lychee_qkv_b=None if a.q_proj.bias is None else torch.cat([a.q_proj.bias,a.k_proj.bias,a.v_proj.bias])
++   m._lychee_gateup=torch.cat([m.gate_proj.weight,m.up_proj.weight],dim=0)
++  print("LYCHEE_PACKED_QKV_GATEUP ready",flush=True)
++ def run_loop(self,B,h,e,u,y,temp,topk,sampling):
++  p=self.p;project=p.small_to_mtp_projection;emb=p.model.get_input_embeddings()
++  x=project(torch.cat((h,e),dim=1)); cache=[None]*len(p.model.layers)
++  pos=torch.arange(16,device=x.device).reshape(1,16).expand(B,-1)
++  for k in range(15):
++   x=step(p.model,x,pos[:,:2] if k==0 else pos[:,k+1:k+2],cache)
++   logits=p.lm_head[k](x[:,-1,:])
++   if sampling:
++    logits=logits/temp
++    if topk>0:
++     threshold=logits.topk(topk,dim=-1).values[:,-1:]
++     logits=logits.masked_fill(logits<threshold,float('-inf'))
++    # One exponential-race draw per category. Same categorical distribution as multinomial.
++    prob=F.softmax(logits,dim=-1,dtype=torch.float32)
++    code=(prob/u[:,k]).argmax(dim=-1,keepdim=True)
++   else:code=logits.argmax(dim=-1,keepdim=True)
++   y[:,k]=code[:,0]
++   if k<14:x=project(emb[k](code))
++ def __call__(self,l,e,h,do_sample,temp,topk,gen,gens):
++  real_b=l.shape[0]; B=1<<(real_b-1).bit_length(); D=h.shape[-1]; dev=h.device
++  sampling=do_sample and temp>0;key=(B,sampling,temp,topk)
++  if key not in self.graphs:
++   a=torch.zeros((B,1,D),device=dev,dtype=h.dtype); b=torch.zeros_like(a)
++   u=torch.ones((B,15,2048),device=dev,dtype=torch.float32); y=torch.empty((B,15),device=dev,dtype=torch.long)
++   capture_stream=torch.cuda.Stream();capture_stream.wait_stream(torch.cuda.current_stream())
++   with torch.cuda.stream(capture_stream):
++    self.run_loop(B,a,b,u,y,temp,topk,sampling)
++   torch.cuda.current_stream().wait_stream(capture_stream)
++   g=torch.cuda.CUDAGraph()
++   with torch.cuda.graph(g,pool=self.pool):self.run_loop(B,a,b,u,y,temp,topk,sampling)
++   self.graphs[key]=(g,a,b,u,y)
++   print("LYCHEE_KV_CAPTURE",key,flush=True)
++  g,a,b,u,y=self.graphs[key]
++  a.zero_();b.zero_();a[:real_b].copy_(h.reshape(real_b,1,D));b[:real_b].copy_(e.reshape(real_b,1,D))
++  if sampling:
++   if gens is None:u.exponential_(generator=gen)
++   else:
++    for i,rgen in enumerate(gens):u[i].exponential_(generator=rgen)
++  self.count+=1
++  if self.pending is not None and self.pending[1].query():
++   i,j,bb=self.pending; print("LYCHEE_KV_GPU_MS",bb,round(i.elapsed_time(j),3),flush=True);self.pending=None
++  if self.count%50==0 and self.pending is None:
++   i,j=torch.cuda.Event(enable_timing=True),torch.cuda.Event(enable_timing=True);i.record();g.replay();j.record();self.pending=(i,j,real_b)
++  else:g.replay()
++  return torch.cat((l.reshape(real_b,1),y[:real_b]),dim=1)
+--- a/vllm_omni/model_executor/models/common/qwen3_code_predictor.py
++++ b/vllm_omni/model_executor/models/common/qwen3_code_predictor.py
+@@ -783,6 +783,13 @@
+         num_groups = self._num_groups
+         device = layer0_code.device
+ 
++        if (self._wrapper_config.sampling_mode == "per_call" and not self._wrapper_config.return_proj_buf
++            and num_groups==16 and self.config.vocab_size==2048 and layer0_embed.dtype==torch.bfloat16
++            and layer0_embed.is_cuda and top_p==1.0):
++            from .lychee_kv_predictor import FixedKV
++            if not hasattr(self, "_lychee_kv"): self._lychee_kv=FixedKV(self)
++            return self._lychee_kv(layer0_code,layer0_embed,last_talker_hidden,do_sample,temperature,top_k,generator,generators)
++
+         # _setup_compile caches _model_dtype on first call; use it for buffers
+         # so they always match model weight precision (#2385).
+         self._setup_compile()
+--- /dev/null
++++ b/vllm_omni/model_executor/models/qwen3_tts/lychee_gpu.py
+@@ -0,0 +1,26 @@
++import torch
++import triton
++import triton.language as tl
++@triton.jit
++def _gather_mix(X,T,C,P,Y,O,H:tl.constexpr,V:tl.constexpr,K:tl.constexpr):
++    b=tl.program_id(1); tile=tl.program_id(0); h=tile*K+tl.arange(0,K); g=tl.arange(0,16)
++    code=tl.load(C+b*16+g); layer0=tl.load(C+b*16)
++    good=(layer0>=0)&(layer0<V)
++    if tile==0:
++        tl.store(O+b*16+g,tl.where(good,code,0))
++    ids=tl.load(C+b*16+g+1,mask=g<15,other=0)
++    ids=tl.where(good,ids,0)
++    ptr=tl.load(P+g,mask=g<15,other=0).to(tl.pointer_type(tl.bfloat16))
++    vals=tl.load(ptr[:,None]+ids[:,None]*H+h[None,:],mask=(g[:,None]<15)&(h[None,:]<H),other=0).to(tl.float32)
++    u=tl.sum(vals,axis=0).to(tl.bfloat16).to(tl.float32)
++    x=tl.load(X+b*H+h,mask=h<H,other=0).to(tl.float32)
++    t=tl.load(T+b*H+h,mask=h<H,other=0).to(tl.float32)
++    y=(x+u).to(tl.bfloat16).to(tl.float32)+t
++    tl.store(Y+b*H+h,y,mask=h<H)
++
++def fused(x,t,c,p,v):
++    b=c.shape[0];h=x.shape[-1]
++    x=x.reshape(b,h).contiguous(); t=t.reshape(b,h).contiguous(); c=c.contiguous()
++    y=torch.empty_like(x);o=torch.empty((b,16),device=x.device,dtype=torch.long)
++    _gather_mix[(triton.cdiv(h,64),b)](x,t,c,p,y,o,h,v,64)
++    return y,o
+--- a/vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_code2wav.py
++++ b/vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_code2wav.py
+@@ -463,6 +463,16 @@
+                     bucket_frames=target_frames,
+                     actual_frames=actual_frames,
+                 )
++                self._lychee_profile_i=getattr(self,"_lychee_profile_i",0)+1
++                pending=getattr(self,"_lychee_profile_pending",None)
++                if pending is not None and pending[1].query():
++                    st,ed,batch,frames=pending
++                    print("LYCHEE_CODEC_GPU_MS",batch,frames,round(st.elapsed_time(ed),3),flush=True)
++                    self._lychee_profile_pending=None
++                profile=self._lychee_profile_i%50==0 and getattr(self,"_lychee_profile_pending",None) is None and codes_bqf.is_cuda
++                if profile:
++                    st,ed=torch.cuda.Event(enable_timing=True),torch.cuda.Event(enable_timing=True)
++                    st.record()
+                 try:
+                     if use_variable_length_batch:
+                         wav_batch = decoder.batched_chunked_decode(
+@@ -497,6 +507,9 @@
+                         f"Code2Wav decoder returned batch size {wav_rows.shape[0]} "
+                         f"for input batch size {len(group_chunk)}"
+                     )
++                if profile:
++                    ed.record()
++                    self._lychee_profile_pending=(st,ed,len(group_chunk),target_frames)
+                 for row, (j, _) in enumerate(group_chunk):
+                     wav_tensors[j] = wav_rows[row]
+ 
+--- a/vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_talker.py
++++ b/vllm_omni/model_executor/models/qwen3_tts/qwen3_tts_talker.py
+@@ -1026,6 +1026,10 @@
+         if not embeds:
+             return
+         w = embeds[0].weight
++        if len(embeds)==15 and all(e.weight.is_cuda and e.weight.is_contiguous() and e.weight.dtype==torch.bfloat16 and e.weight.shape == w.shape for e in embeds):
++            logger.info("LYCHEE_FUSED_CODEBOOK resident weights ptr table active; no stacked weight copy")
++            self._lychee_table=torch.tensor([e.weight.data_ptr() for e in embeds],dtype=torch.long,device=w.device)
++            return
+         self._stacked_codec_embed = torch.stack([e.weight.detach() for e in embeds], dim=0).to(
+             device=w.device, dtype=w.dtype
+         )
+@@ -1105,6 +1109,10 @@
+             generators=generators,
+         )  # [B, Q]
+ 
++        if getattr(self, "_lychee_table", None) is not None and audio_codes.shape[1] == 16:
++            from .lychee_gpu import fused
++            return fused(last_id_hidden, text_step, audio_codes, self._lychee_table, int(self._codebook_vocab_size))
++
+         # Map invalid layer-0 ids (e.g. EOS) to PAD=0 so SpeechTokenizer sees only real codes.
+         layer0 = audio_codes[:, :1]
+         invalid0 = (layer0 < 0) | (layer0 >= int(self._codebook_vocab_size))
+--- /dev/null
++++ b/vllm_omni/model_executor/stage_input_processors/lychee_ramp.py
+@@ -0,0 +1,7 @@
++def pending_frames(length, emitted, finished, ramp=(5,1,1,1,5), steady=16):
++    covered=sum(ramp[:emitted])+max(0,emitted-len(ramp))*steady
++    pending=length-covered
++    target=ramp[emitted] if emitted<len(ramp) else steady
++    if pending<0:raise ValueError((length,emitted,covered))
++    if not finished and pending<target:return None
++    return pending
+--- a/vllm_omni/model_executor/stage_input_processors/qwen3_tts.py
++++ b/vllm_omni/model_executor/stage_input_processors/qwen3_tts.py
+@@ -242,19 +242,42 @@
+ 
+     use_first_chunk = initial_chunk_size > 0 and initial_chunk_size < chunk_size
+ 
+-    if use_first_chunk and length <= initial_chunk_size:
+-        if not finished and length < initial_chunk_size:
++    if cfg.get("lychee_progressive_chunking",False):
++        logger.info_once("LYCHEE_RAMP 5,1,1,1,5,16 steady enabled")
++        from .lychee_ramp import pending_frames
++        # Host-side, monotonic readiness of serial codec frames, no content or identity logged.
++        import time
++        now=time.monotonic_ns()
++        if not hasattr(transfer_manager, "_lychee_frameprof"):
++            transfer_manager._lychee_frameprof={}
++        tr=transfer_manager._lychee_frameprof
++        if length==1 and request_id not in tr:tr[request_id]=[now]
++        elif request_id in tr and len(tr[request_id])+1==length and length<=8:
++            tr[request_id].append(now)
++            if length==8:
++                times=tr.pop(request_id)
++                logger.info("LYCHEE_FRAME_READY_MS %s", [round((t-times[0])/1e6,2) for t in times])
++        if finished:tr.pop(request_id,None)
++        emitted=int(transfer_manager.put_req_chunk.get(request_id,0))
++        context_length=pending_frames(length,emitted,finished)
++        if context_length is None:
+             return None
+-        context_length = length if finished and length < initial_chunk_size else initial_chunk_size
++        if not context_length:
++            return OmniPayloadStruct(codes=CodesStruct(audio=torch.empty(0,dtype=torch.long)),meta=MetaStruct(finished=torch.tensor(True,dtype=torch.bool)))
+     else:
+-        # The initial chunk is only for TTFA. After that, return to the normal
+-        # codec chunk size so Code2Wav is not flooded by repeated tiny windows.
+-        initial_coverage = initial_chunk_size if use_first_chunk else 0
+-        adjusted = length - initial_coverage
+-        if not finished and adjusted % chunk_size != 0:
+-            return None
+-        chunk_length = adjusted % chunk_size
+-        context_length = chunk_length if chunk_length != 0 else chunk_size
++        if use_first_chunk and length <= initial_chunk_size:
++            if not finished and length < initial_chunk_size:
++                return None
++            context_length = length if finished and length < initial_chunk_size else initial_chunk_size
++        else:
++            # The initial chunk is only for TTFA. After that, return to the normal
++            # codec chunk size so Code2Wav is not flooded by repeated tiny windows.
++            initial_coverage = initial_chunk_size if use_first_chunk else 0
++            adjusted = length - initial_coverage
++            if not finished and adjusted % chunk_size != 0:
++                return None
++            chunk_length = adjusted % chunk_size
++            context_length = chunk_length if chunk_length != 0 else chunk_size
+ 
+     end_index = min(length, left_context_size_config + context_length)
+     left_context_size = max(0, end_index - context_length)
