@@ -91,3 +91,24 @@ completed 96/96, fresh voices C24 completed 32/32 (975.08 RPM, onset P95 655ms).
 Speaker-encoder proxy checked 16/16 target voices for both cached and fresh
 samples, median cosine .976; it is not a full human listening or ASR study.
 See `benchmarks/rtx-3080ti-mps.json` for all aggregate results.
+
+#### MPS ablations (not shipped)
+
+All 300 scheduled-arrival cases offered 1500 RPM and completed 300/300. The
+40-active full-resource profile remains the recommended tested configuration.
+
+| Variant | Actual RPM | Audible P95 ms | Sampled peak VRAM MiB |
+|---|---:|---:|---:|
+| 40-active MPS, both clients 100% | 1344.40 | 1048 | 9891 |
+| 48-active MPS | 1330.18 | 1092 | 10223 |
+| 40-active, B8 short-window Code2Wav graph + short-window-first | 1347.52 | 1008 | 11047 |
+| 40-active, MPS client limits (80/56 actual SMs) | 1200.35 | 2005 | 9729 |
+
+The short-window B8 graph's marginal tail improvement cost over 1 GiB of VRAM;
+it is not the default. The MPS client limit was applied before child spawn and
+verified through actual CUDA multiprocessor counts; the earlier attempt that set
+it inside an already-started client reported 80/80 SMs and is separately labeled
+as an invalid resource-limit test. A specialized one-query short-GQA Triton
+kernel was faster in isolated microtests (e.g. B24 length 8, 12.79 to 6.47 us)
+but retained only about 70% bitwise equal BF16 values versus PyTorch, so was not
+integrated. See `benchmarks/rtx-3080ti-mps-ablations.json` for all numeric runs.
