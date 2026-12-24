@@ -173,3 +173,18 @@ PYTHONPATH=.runtime/sustained .venv/bin/python experiments/bf16_fixed_gemm_micro
 Do not treat random input activations as a voice-quality evaluation. The model,
 fixture and speaker recordings are not included. No experimental kernel is
 selected by any shipped profile. See both new JSON benchmarks for full results.
+
+The complete five-layer, 15-codebook graph was subsequently tested using the
+same actual fixture. The experimental patch enables prepacked QKV/GateUp only
+for B16–40 and single-token residual steps; Down, small batch and the first
+two-token step retain the existing path. Results: B4 7.019→7.073ms, B16
+7.038→6.838ms, B24 9.182→8.692ms, B32 9.462→8.840ms (P50). The packed copies added
+100MiB allocated and reserved. On 51,609,600 real intermediate elements across
+all five layers, 14 causal codebook positions and B16/24/32, 99.97556% were
+bitwise identical (maximum absolute difference 0.03125); fixed-seed code-level
+agreement was 100% at B4/B16, 93.56% at B24 and 92.37% at B32. That does not
+establish audio equivalence. Full-graph speedup at B24/B32 was only 5.3–6.6%,
+below the pre-specified 8% criterion; no new service benchmark was run and this
+experimental patch is not applied to a shipped profile. The patch and offline
+validation scripts are under `experiments/`; all layer-level numeric evidence
+is in `benchmarks/rtx-3080ti-fixed-bf16-full-predictor.json`.

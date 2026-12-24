@@ -1,0 +1,633 @@
+{
+  "model": "Qwen3-TTS-12Hz-1.7B-Base",
+  "dtype": "full BF16",
+  "mode": "isolated real-weight full 5-layer residual predictor CUDA graph",
+  "graph_results": {
+    "base": [
+      {
+        "batch": 4,
+        "p50_ms": 7.019,
+        "p95_ms": 7.065,
+        "allocated_MiB": 461,
+        "reserved_MiB": 510
+      },
+      {
+        "batch": 16,
+        "p50_ms": 7.038,
+        "p95_ms": 7.295,
+        "allocated_MiB": 472,
+        "reserved_MiB": 536
+      },
+      {
+        "batch": 24,
+        "p50_ms": 9.182,
+        "p95_ms": 9.284,
+        "allocated_MiB": 484,
+        "reserved_MiB": 564
+      },
+      {
+        "batch": 32,
+        "p50_ms": 9.462,
+        "p95_ms": 9.485,
+        "allocated_MiB": 497,
+        "reserved_MiB": 588
+      }
+    ],
+    "candidate": [
+      {
+        "batch": 4,
+        "p50_ms": 7.073,
+        "p95_ms": 7.108,
+        "allocated_MiB": 561,
+        "reserved_MiB": 610
+      },
+      {
+        "batch": 16,
+        "p50_ms": 6.838,
+        "p95_ms": 6.869,
+        "allocated_MiB": 572,
+        "reserved_MiB": 636
+      },
+      {
+        "batch": 24,
+        "p50_ms": 8.692,
+        "p95_ms": 9.052,
+        "allocated_MiB": 584,
+        "reserved_MiB": 664
+      },
+      {
+        "batch": 32,
+        "p50_ms": 8.84,
+        "p95_ms": 8.914,
+        "allocated_MiB": 597,
+        "reserved_MiB": 688
+      }
+    ]
+  },
+  "fixed_seed_sampled_code_equality": {
+    "4": {
+      "token_fraction": 1.0,
+      "all_row_fraction": 1.0
+    },
+    "16": {
+      "token_fraction": 1.0,
+      "all_row_fraction": 1.0
+    },
+    "24": {
+      "token_fraction": 0.93555,
+      "all_row_fraction": 0.81042
+    },
+    "32": {
+      "token_fraction": 0.92373,
+      "all_row_fraction": 0.75313
+    }
+  },
+  "element_validation": {
+    "n": 51609600,
+    "bitwise_equal_fraction": 0.9997556268601191,
+    "max_absolute_error": 0.03125,
+    "by_batch_layer_op": [
+      {
+        "batch": 16,
+        "layer": 0,
+        "op": "QKV",
+        "shape": [
+          16,
+          4096
+        ],
+        "n": 917504,
+        "exact": 917504,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 599271.5952148438,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 0,
+        "op": "GateUp",
+        "shape": [
+          16,
+          6144
+        ],
+        "n": 1376256,
+        "exact": 1376256,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 451304.5859375,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 1,
+        "op": "QKV",
+        "shape": [
+          16,
+          4096
+        ],
+        "n": 917504,
+        "exact": 917504,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 303367.712890625,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 1,
+        "op": "GateUp",
+        "shape": [
+          16,
+          6144
+        ],
+        "n": 1376256,
+        "exact": 1376256,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 745707.19921875,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 2,
+        "op": "QKV",
+        "shape": [
+          16,
+          4096
+        ],
+        "n": 917504,
+        "exact": 917504,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 119534.56591796875,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 2,
+        "op": "GateUp",
+        "shape": [
+          16,
+          6144
+        ],
+        "n": 1376256,
+        "exact": 1376256,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 990096.8828125,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 3,
+        "op": "QKV",
+        "shape": [
+          16,
+          4096
+        ],
+        "n": 917504,
+        "exact": 917504,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 217180.423828125,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 3,
+        "op": "GateUp",
+        "shape": [
+          16,
+          6144
+        ],
+        "n": 1376256,
+        "exact": 1376256,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 821464.43359375,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 4,
+        "op": "QKV",
+        "shape": [
+          16,
+          4096
+        ],
+        "n": 917504,
+        "exact": 917504,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 1827355.7109375,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 16,
+        "layer": 4,
+        "op": "GateUp",
+        "shape": [
+          16,
+          6144
+        ],
+        "n": 1376256,
+        "exact": 1376256,
+        "max_abs": 0.0,
+        "abs_sum": 0.0,
+        "squared_signal": 3600870.359375,
+        "squared_error": 0.0,
+        "bit_exact_fraction": 1.0,
+        "mean_abs": 0.0,
+        "rmse": 0.0
+      },
+      {
+        "batch": 24,
+        "layer": 0,
+        "op": "QKV",
+        "shape": [
+          24,
+          4096
+        ],
+        "n": 1376256,
+        "exact": 1375868,
+        "max_abs": 0.015625,
+        "abs_sum": 0.25898804049938917,
+        "squared_signal": 890362.7221679688,
+        "squared_error": 0.0016969110574791557,
+        "bit_exact_fraction": 0.9997180757068452,
+        "mean_abs": 1.8818304189001841e-07,
+        "rmse": 3.511396946535955e-05
+      },
+      {
+        "batch": 24,
+        "layer": 0,
+        "op": "GateUp",
+        "shape": [
+          24,
+          6144
+        ],
+        "n": 2064384,
+        "exact": 2063757,
+        "max_abs": 0.015625,
+        "abs_sum": 0.39625777304172516,
+        "squared_signal": 695600.6015625,
+        "squared_error": 0.0019742147051147185,
+        "bit_exact_fraction": 0.9996962774367559,
+        "mean_abs": 1.9194964359427567e-07,
+        "rmse": 3.0924447486784516e-05
+      },
+      {
+        "batch": 24,
+        "layer": 1,
+        "op": "QKV",
+        "shape": [
+          24,
+          4096
+        ],
+        "n": 1376256,
+        "exact": 1375770,
+        "max_abs": 0.015625,
+        "abs_sum": 0.26759277284145355,
+        "squared_signal": 471732.53125,
+        "squared_error": 0.001043125735236572,
+        "bit_exact_fraction": 0.9996468680245536,
+        "mean_abs": 1.944353178779628e-07,
+        "rmse": 2.7530792768444775e-05
+      },
+      {
+        "batch": 24,
+        "layer": 1,
+        "op": "GateUp",
+        "shape": [
+          24,
+          6144
+        ],
+        "n": 2064384,
+        "exact": 2063761,
+        "max_abs": 0.03125,
+        "abs_sum": 0.7277344353497028,
+        "squared_signal": 1134657.984375,
+        "squared_error": 0.00539528615627205,
+        "bit_exact_fraction": 0.9996982150607638,
+        "mean_abs": 3.525189283339257e-07,
+        "rmse": 5.112249012440661e-05
+      },
+      {
+        "batch": 24,
+        "layer": 2,
+        "op": "QKV",
+        "shape": [
+          24,
+          4096
+        ],
+        "n": 1376256,
+        "exact": 1375750,
+        "max_abs": 0.015625,
+        "abs_sum": 0.23051589913666248,
+        "squared_signal": 183048.5732421875,
+        "squared_error": 0.001353654885861033,
+        "bit_exact_fraction": 0.9996323358444941,
+        "mean_abs": 1.6749492764185042e-07,
+        "rmse": 3.136204436878014e-05
+      },
+      {
+        "batch": 24,
+        "layer": 2,
+        "op": "GateUp",
+        "shape": [
+          24,
+          6144
+        ],
+        "n": 2064384,
+        "exact": 2063736,
+        "max_abs": 0.03125,
+        "abs_sum": 0.7691974714398384,
+        "squared_signal": 1484707.1328125,
+        "squared_error": 0.006053693767171353,
+        "bit_exact_fraction": 0.9996861049107143,
+        "mean_abs": 3.7260387187647184e-07,
+        "rmse": 5.415205993304136e-05
+      },
+      {
+        "batch": 24,
+        "layer": 3,
+        "op": "QKV",
+        "shape": [
+          24,
+          4096
+        ],
+        "n": 1376256,
+        "exact": 1375789,
+        "max_abs": 0.0078125,
+        "abs_sum": 0.24916362389922142,
+        "squared_signal": 326894.21484375,
+        "squared_error": 0.0006688759522148757,
+        "bit_exact_fraction": 0.9996606735956102,
+        "mean_abs": 1.8104453233934778e-07,
+        "rmse": 2.2045663717692893e-05
+      },
+      {
+        "batch": 24,
+        "layer": 3,
+        "op": "GateUp",
+        "shape": [
+          24,
+          6144
+        ],
+        "n": 2064384,
+        "exact": 2063730,
+        "max_abs": 0.03125,
+        "abs_sum": 0.7880692407488823,
+        "squared_signal": 1228192.453125,
+        "squared_error": 0.006281274232605938,
+        "bit_exact_fraction": 0.9996831984747023,
+        "mean_abs": 3.817454701978325e-07,
+        "rmse": 5.516055600139068e-05
+      },
+      {
+        "batch": 24,
+        "layer": 4,
+        "op": "QKV",
+        "shape": [
+          24,
+          4096
+        ],
+        "n": 1376256,
+        "exact": 1375848,
+        "max_abs": 0.03125,
+        "abs_sum": 0.8566568493843079,
+        "squared_signal": 3005477.15625,
+        "squared_error": 0.011290680602542125,
+        "bit_exact_fraction": 0.9997035435267857,
+        "mean_abs": 6.224545792238565e-07,
+        "rmse": 9.057543914072813e-05
+      },
+      {
+        "batch": 24,
+        "layer": 4,
+        "op": "GateUp",
+        "shape": [
+          24,
+          6144
+        ],
+        "n": 2064384,
+        "exact": 2063849,
+        "max_abs": 0.03125,
+        "abs_sum": 1.0916444212198257,
+        "squared_signal": 5686506.65625,
+        "squared_error": 0.012323013914283365,
+        "bit_exact_fraction": 0.9997408427889385,
+        "mean_abs": 5.28799109671372e-07,
+        "rmse": 7.726151631059781e-05
+      },
+      {
+        "batch": 32,
+        "layer": 0,
+        "op": "QKV",
+        "shape": [
+          32,
+          4096
+        ],
+        "n": 1835008,
+        "exact": 1834503,
+        "max_abs": 0.03125,
+        "abs_sum": 0.3430413156747818,
+        "squared_signal": 1119286.6108398438,
+        "squared_error": 0.002897356303265042,
+        "bit_exact_fraction": 0.9997247968401227,
+        "mean_abs": 1.8694268127157037e-07,
+        "rmse": 3.973580099968597e-05
+      },
+      {
+        "batch": 32,
+        "layer": 0,
+        "op": "GateUp",
+        "shape": [
+          32,
+          6144
+        ],
+        "n": 2752512,
+        "exact": 2751671,
+        "max_abs": 0.015625,
+        "abs_sum": 0.6156351305544376,
+        "squared_signal": 910543.078125,
+        "squared_error": 0.0027673558943206444,
+        "bit_exact_fraction": 0.9996944609142485,
+        "mean_abs": 2.236630142046384e-07,
+        "rmse": 3.170793045322106e-05
+      },
+      {
+        "batch": 32,
+        "layer": 1,
+        "op": "QKV",
+        "shape": [
+          32,
+          4096
+        ],
+        "n": 1835008,
+        "exact": 1834344,
+        "max_abs": 0.015625,
+        "abs_sum": 0.40891163796186447,
+        "squared_signal": 649421.40234375,
+        "squared_error": 0.001836771393300296,
+        "bit_exact_fraction": 0.9996381487165179,
+        "mean_abs": 2.2283915817362348e-07,
+        "rmse": 3.1637967271710694e-05
+      },
+      {
+        "batch": 32,
+        "layer": 1,
+        "op": "GateUp",
+        "shape": [
+          32,
+          6144
+        ],
+        "n": 2752512,
+        "exact": 2751551,
+        "max_abs": 0.015625,
+        "abs_sum": 0.9003881178796291,
+        "squared_signal": 1513730.265625,
+        "squared_error": 0.005121810987475328,
+        "bit_exact_fraction": 0.9996508643740699,
+        "mean_abs": 3.2711505631206297e-07,
+        "rmse": 4.313672434852898e-05
+      },
+      {
+        "batch": 32,
+        "layer": 2,
+        "op": "QKV",
+        "shape": [
+          32,
+          4096
+        ],
+        "n": 1835008,
+        "exact": 1834357,
+        "max_abs": 0.015625,
+        "abs_sum": 0.26319999620318413,
+        "squared_signal": 236670.671875,
+        "squared_error": 0.0010493948502698913,
+        "bit_exact_fraction": 0.9996452331542969,
+        "mean_abs": 1.4343261511839955e-07,
+        "rmse": 2.391390410226268e-05
+      },
+      {
+        "batch": 32,
+        "layer": 2,
+        "op": "GateUp",
+        "shape": [
+          32,
+          6144
+        ],
+        "n": 2752512,
+        "exact": 2751660,
+        "max_abs": 0.03125,
+        "abs_sum": 0.9201677665114403,
+        "squared_signal": 1959813.484375,
+        "squared_error": 0.006675135009572841,
+        "bit_exact_fraction": 0.9996904645647321,
+        "mean_abs": 3.343010916978528e-07,
+        "rmse": 4.924537132582709e-05
+      },
+      {
+        "batch": 32,
+        "layer": 3,
+        "op": "QKV",
+        "shape": [
+          32,
+          4096
+        ],
+        "n": 1835008,
+        "exact": 1834408,
+        "max_abs": 0.0078125,
+        "abs_sum": 0.2951645106077194,
+        "squared_signal": 416091.0625,
+        "squared_error": 0.0010104259945364902,
+        "bit_exact_fraction": 0.9996730259486607,
+        "mean_abs": 1.6085189307497266e-07,
+        "rmse": 2.3465687042009628e-05
+      },
+      {
+        "batch": 32,
+        "layer": 3,
+        "op": "GateUp",
+        "shape": [
+          32,
+          6144
+        ],
+        "n": 2752512,
+        "exact": 2751655,
+        "max_abs": 0.015625,
+        "abs_sum": 0.8954994790256023,
+        "squared_signal": 1629284.3203125,
+        "squared_error": 0.00548750683083199,
+        "bit_exact_fraction": 0.9996886480422247,
+        "mean_abs": 3.253389918102455e-07,
+        "rmse": 4.465015043186231e-05
+      },
+      {
+        "batch": 32,
+        "layer": 4,
+        "op": "QKV",
+        "shape": [
+          32,
+          4096
+        ],
+        "n": 1835008,
+        "exact": 1834447,
+        "max_abs": 0.03125,
+        "abs_sum": 0.9982823431491852,
+        "squared_signal": 3983593.6875,
+        "squared_error": 0.012025974196149036,
+        "bit_exact_fraction": 0.9996942792619977,
+        "mean_abs": 5.440207035332736e-07,
+        "rmse": 8.095452946167333e-05
+      },
+      {
+        "batch": 32,
+        "layer": 4,
+        "op": "GateUp",
+        "shape": [
+          32,
+          6144
+        ],
+        "n": 2752512,
+        "exact": 2751734,
+        "max_abs": 0.03125,
+        "abs_sum": 1.7941376268863678,
+        "squared_signal": 7696403.15625,
+        "squared_error": 0.020652476348914206,
+        "bit_exact_fraction": 0.9997173490978423,
+        "mean_abs": 6.51818276136986e-07,
+        "rmse": 8.662065356736205e-05
+      }
+    ]
+  },
+  "status": "not integrated: complete graph B24/B32 latency improvement <8% criterion; no end-to-end or voice quality claim"
+}

@@ -1,0 +1,63 @@
+--- /dev/null
++++ b/vllm_omni/model_executor/models/common/lychee_fixed_gemm.py
+@@ -0,0 +1,17 @@
++"""Bounded exact-shape BF16 GEMM diagnostic. Prepacked W[K,N], no quantization."""
++import torch,triton,triton.language as tl
++@triton.jit
++def mm(X,W,Y,M:tl.constexpr,N:tl.constexpr,K:tl.constexpr,BM:tl.constexpr,BN:tl.constexpr,BK:tl.constexpr):
++ i=tl.program_id(0)*BM+tl.arange(0,BM);j=tl.program_id(1)*BN+tl.arange(0,BN);rk=tl.arange(0,BK)
++ acc=tl.zeros((BM,BN),dtype=tl.float32)
++ for k in range(tl.cdiv(K,BK)):
++  t=k*BK+rk
++  a=tl.load(X+i[:,None]*K+t[None,:],mask=(i[:,None]<M)&(t[None,:]<K),other=0)
++  b=tl.load(W+t[:,None]*N+j[None,:],mask=(t[:,None]<K)&(j[None,:]<N),other=0)
++  acc+=tl.dot(a,b)
++ tl.store(Y+i[:,None]*N+j[None,:],acc,mask=(i[:,None]<M)&(j[None,:]<N))
++def run(x,wt,config):
++ m,k=x.shape;n=wt.shape[1];bm,bn,bk,nw,ns=config
++ y=torch.empty((m,n),dtype=x.dtype,device=x.device)
++ mm[(triton.cdiv(m,bm),triton.cdiv(n,bn))](x,wt,y,m,n,k,bm,bn,bk,num_warps=nw,num_stages=ns)
++ return y
+--- a/vllm_omni/model_executor/models/common/lychee_kv_predictor.py
++++ b/vllm_omni/model_executor/models/common/lychee_kv_predictor.py
+@@ -6,6 +6,7 @@
+ from .lychee_rope_cache import fused as qkv_cached
+ from .lychee_gateup import fused as gate_fused
+ from .lychee_resnorm import addnorm
++from .lychee_fixed_gemm import run as fixed_mm
+ 
+ def rotate(x):
+  h=x.shape[-1]//2
+@@ -18,7 +19,9 @@
+  for i,layer in enumerate(model.layers):
+   a=layer.self_attn
+   if offset is not None and h.is_cuda and h.dtype==torch.bfloat16 and a.num_heads==16 and a.num_kv_heads==8 and a.head_dim==128 and hasattr(a,"_lychee_qkv"):
+-   packed=F.linear(h,a._lychee_qkv,a._lychee_qkv_b)
++   if L==1 and 16<=B<=40 and a._lychee_qkv_b is None and hasattr(a,"_lychee_qkv_t"):
++    packed=fixed_mm(h.reshape(B,-1).contiguous(),a._lychee_qkv_t,(32,64,64,4,3) if B<=24 else (32,64,32,4,4)).reshape(B,L,-1)
++   else:packed=F.linear(h,a._lychee_qkv,a._lychee_qkv_b)
+    if caches[i] is None:
+     ck=torch.empty((B,8,16,128),device=x.device,dtype=x.dtype);cv=torch.empty_like(ck)
+     caches[i]=(ck,cv)
+@@ -38,7 +41,9 @@
+   h=F.scaled_dot_product_attention(q,k,v,is_causal=(L>1),enable_gqa=a.is_gqa,scale=a.scaling)
+   x,h=addnorm(x,a.o_proj(h.transpose(1,2).reshape(B,L,-1)),layer.post_attention_layernorm)
+   if hasattr(layer.mlp,"_lychee_gateup"):
+-   gu=F.linear(h,layer.mlp._lychee_gateup)
++   if L==1 and 16<=B<=40 and h.is_cuda and h.dtype==torch.bfloat16 and hasattr(layer.mlp,"_lychee_gateup_t"):
++    gu=fixed_mm(h.reshape(B,-1).contiguous(),layer.mlp._lychee_gateup_t,(32,32,64,4,3)).reshape(B,L,-1)
++   else:gu=F.linear(h,layer.mlp._lychee_gateup)
+    if gu.is_cuda and gu.dtype==torch.bfloat16: down=layer.mlp.down_proj(gate_fused(gu))
+    else:
+     g,u=gu.chunk(2,dim=-1);down=layer.mlp.down_proj(F.silu(g)*u)
+@@ -55,6 +60,10 @@
+    a._lychee_qkv=torch.cat([a.q_proj.weight,a.k_proj.weight,a.v_proj.weight],dim=0)
+    a._lychee_qkv_b=None if a.q_proj.bias is None else torch.cat([a.q_proj.bias,a.k_proj.bias,a.v_proj.bias])
+    m._lychee_gateup=torch.cat([m.gate_proj.weight,m.up_proj.weight],dim=0)
++   if a._lychee_qkv_b is None and a._lychee_qkv.dtype==torch.bfloat16:
++    a._lychee_qkv_t=a._lychee_qkv.t().contiguous()
++   if m._lychee_gateup.dtype==torch.bfloat16:
++    m._lychee_gateup_t=m._lychee_gateup.t().contiguous()
+   w=p.model.norm.weight
+   pos=torch.arange(16,device=w.device).reshape(1,16)
+   self.rope_table=p.model.rotary_emb(torch.zeros((1,16,p.model.config.hidden_size),device=w.device,dtype=w.dtype),pos)
