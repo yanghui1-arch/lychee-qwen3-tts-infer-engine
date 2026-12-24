@@ -112,3 +112,21 @@ as an invalid resource-limit test. A specialized one-query short-GQA Triton
 kernel was faster in isolated microtests (e.g. B24 length 8, 12.79 to 6.47 us)
 but retained only about 70% bitwise equal BF16 values versus PyTorch, so was not
 integrated. See `benchmarks/rtx-3080ti-mps-ablations.json` for all numeric runs.
+
+#### Residual-predictor self-speculation screening (not shipped)
+
+The five-layer, 15-residual-codebook predictor was screened with the actual
+1.7B Base BF16 weights, top-k=50 and temperature=.9. A CPU-only diagnostic
+captured 32 genuine talker-hidden and layer-0-embedding pairs (eight authorized
+synthesized test inputs, four frames each, stopped before complete synthesis).
+For each of 480 causal teacher-sampled residual positions per draft depth, the
+probability overlap was `sum(min(p_target,q_draft))`. It was 2.09%, 6.08%,
+14.49%, and 26.81% for drafts of 4 layers respectively. Even the best individual1
+codebook for depth four averaged 55.84% overlap. The idealized break-even
+acceptance levels for the 2-, 3-, and 4-layer draft variants were about 52.5%,
+70.4%, and 86%, before verification/repair overhead, so untrained early-exit
+self-speculation was rejected. This is a probability screen, not a measured
+speculative decoding speed or an end-to-end quality result. No hidden states,
+references, recordings, or model parameters are included in this repository.
+See `benchmarks/rtx-3080ti-residual-speculation-overlap.json` for aggregate
+per-depth/per-codebook results.
